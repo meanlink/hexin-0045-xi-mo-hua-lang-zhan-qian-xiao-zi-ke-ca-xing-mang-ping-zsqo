@@ -16,7 +16,13 @@ def inventory(conn):
     ).fetchall()
 
 
-def history(conn):
+def history(conn, excluded_judge=None):
+    if excluded_judge:
+        return conn.execute(
+            "SELECT reference,surface,medium,passes,judge,ordinal FROM wipe_calibration "
+            "WHERE judge <> %s ORDER BY reference",
+            (excluded_judge,),
+        ).fetchall()
     return conn.execute(
         "SELECT reference,surface,medium,passes,judge,ordinal FROM wipe_calibration ORDER BY reference",
     ).fetchall()

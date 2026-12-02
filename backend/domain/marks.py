@@ -7,6 +7,8 @@ from domain.contracts import MarkIn
 def record(conn, row, strip, body: MarkIn):
     if row["state"] not in {"collecting", "recheck"}:
         raise DomainError(409, "Blind mark collection is closed")
+    if row["excluded_judge"] is not None:
+        raise DomainError(409, "The case is held by a judge recheck; blind marks are frozen")
     exists = conn.execute(
         "SELECT 1 FROM wipe_strips WHERE case_id=%s AND strip_code=%s", (row["id"], strip),
     ).fetchone()
@@ -27,3 +29,7 @@ def coverage(strips, marks, judges):
     if min(counts.values()) == 0 or max(counts.values()) - min(counts.values()) > 1:
         return counts, "panel_assignments_unbalanced"
     return counts, None
+
+
+def remaining_panel(judges, excluded_judge):
+    return [judge for judge in judges if judge != excluded_judge]

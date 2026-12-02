@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from core.access import allow
 from core.db import transaction
-from domain import cabinet, intake, marks, reviews
+from domain import cabinet, intake, marks, rechecks, reviews
 from domain.contracts import CaseIn, IssueIn, MarkIn, StockIn
 
 router = APIRouter(prefix="/wipe-cases", tags=["Blind wipe assessment"])
@@ -18,6 +18,12 @@ def open_case(body: CaseIn, user=Depends(allow("operator"))):
 def detail(item: int, _user=Depends(allow())):
     with transaction() as conn:
         return reviews.detail(conn, item)
+
+
+@router.get("/{item}/receipt-basis")
+def receipt_basis(item: int, _user=Depends(allow())):
+    with transaction() as conn:
+        return rechecks.case_basis(conn, item)
 
 
 @router.post("/{item}/strips/{strip}/marks", status_code=201)

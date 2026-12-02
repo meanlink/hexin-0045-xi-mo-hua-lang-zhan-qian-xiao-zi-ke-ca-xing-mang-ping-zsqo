@@ -36,3 +36,8 @@ class StockIn(BaseModel):
 
 class IssueIn(BaseModel):
     display_ref: Code
+
+
+class JudgeRecheckIn(BaseModel):
+    judge: Code
+    note: Note

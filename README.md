@@ -27,3 +27,13 @@ docker compose exec -T backend python -m scripts.seed_demo
 6. 14:30，操作员把展签配发给 `SHOW-WEST-03`，柜位立即可重用。
 
 累积有序逻辑模型从 216 个固定种子的有序标签拟合有顺序的三个分隔点、材料与工位系数。样条潜在质量通过工位偏置和当前标号的惩罚似然解得，输出取中性评委的高档概率。每条至少两位评委、每个工位有结果、最高最低工位样本差不超过 1，才进入拟合。`/wipe-cases` 管理样条和工作流，`/faces`、`/panel`、`/cabinet` 提供档案。四组 SQL 分别定义牌面、盲评、拟合、柜位；本地可用 `backend/requirements.txt` 与 `uvicorn main:app`、`python -m core.queue_worker`。许可证见 `LICENSE`。
+
+## 评委复核流程
+
+当某位评委疑似把 1–4 档记反时，管理员对其发起复核（`POST /judge-rechecks`）：
+
+1. 登记事务用行锁扣住该评委评过分、当前在柜（`stocked`）的牌面，逐单转入重算队列；其他牌照常配发，已配发（`issued`）的牌不动、原判仍可查。登记与配发并发时由行锁串行化，先提交者作准；同一评委只允许一个进行中的复核。
+2. 重算剔除该评委的标定样本重新拟合有序模型，也不计其盲评分，按其余评委的覆盖（每条至少两人、工位样本差不超过 1）与原 0.65 门槛重新判定。
+3. 重判合格的牌回 `stocked` 并保留原柜位；覆盖不足（缺评）或概率不达标的牌退柜，释放柜位并转为 `rejected`。退柜与留柜的依据（覆盖、概率、模型摘要）写入 `judge_recheck_holds`，可通过 `GET /judge-rechecks/{id}` 与 `GET /wipe-cases/{id}/receipt-basis` 查询。
+4. 拟合失败时牌留在 `recheck`、柜位继续扣住，可调用原评分接口重试，直到新判合格才发放。
+

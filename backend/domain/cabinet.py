@@ -16,6 +16,8 @@ def stock(conn, row, body: StockIn, actor):
 
 def issue(conn, row, display_ref, actor):
     if row["state"] != "stocked":
+        if row["excluded_judge"] is not None:
+            raise DomainError(409, "The face is held by a judge recheck; it can only be issued after a fresh pass")
         raise DomainError(409, "Issue only a verified, stocked sign face")
     conn.execute(
         "UPDATE cabinet_receipts SET display_ref=%s,issued_by=%s,issued_at=now() WHERE case_id=%s",
@@ -28,5 +30,6 @@ def issue(conn, row, display_ref, actor):
 def shelves(conn):
     return conn.execute(
         "SELECT c.cabinet_slot,c.case_id,w.face_code,c.booked_at FROM cabinet_receipts c "
-        "JOIN wipe_cases w ON w.id=c.case_id WHERE c.issued_at IS NULL ORDER BY c.cabinet_slot",
+        "JOIN wipe_cases w ON w.id=c.case_id "
+        "WHERE c.issued_at IS NULL AND c.released_at IS NULL ORDER BY c.cabinet_slot",
     ).fetchall()

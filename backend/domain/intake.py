@@ -20,9 +20,16 @@ def open_case(conn, body: CaseIn, actor):
 
 def submit(conn, row):
     if row["state"] not in {"collecting", "recheck"}:
-        raise DomainError(409, "Only a collecting case or an exposure recheck can run blind scoring")
+        raise DomainError(409, "Only a collecting case, an exposure recheck or a held judge recheck can run blind scoring")
     job = enqueue(conn, "adjust_blind_wipe_marks", {"case_id": row["id"]})
-    conn.execute(
-        "UPDATE wipe_cases SET state='queued',job_id=%s,hold_reason=NULL WHERE id=%s", (job["id"], row["id"]),
-    )
+    if row["excluded_judge"] is None:
+        # Ordinary exposure recheck: clear the stale reason; judge holds keep their reason.
+        conn.execute(
+            "UPDATE wipe_cases SET state='queued',job_id=%s,hold_reason=NULL WHERE id=%s",
+            (job["id"], row["id"]),
+        )
+    else:
+        conn.execute(
+            "UPDATE wipe_cases SET state='queued',job_id=%s WHERE id=%s", (job["id"], row["id"]),
+        )
     return {"case_id": row["id"], "job_id": job["id"]}
